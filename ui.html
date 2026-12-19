@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>AI 多窗口对话</title>
 <style>
-  :root { --bg:#86b9d6; --side:#a9cde4; --card:#fff; --text:#1f2d3a; --dim:#5d7385; --line:#e3e9ef; --acc:#2f6fed; }
+  :root { --bg:#86b9d6; --side:#a9cde4; --card:#fff; --text:#1f2d3a; --dim:#5d7385; --line:#e3e9ef; --acc:#2f6fed; --ok:#1a9a62; --warn:#c98a00; --bad:#d6453d; }
   * { box-sizing:border-box; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font:13px "Microsoft YaHei UI","Segoe UI",sans-serif; overflow:hidden; user-select:none; }
   button,select { font:inherit; color:inherit; cursor:pointer; }
@@ -11,6 +11,7 @@
   .ibtn { border:0; background:transparent; font-size:16px; padding:2px 6px; border-radius:6px; }
   .ibtn:hover { background:rgba(255,255,255,.5); }
   .panel { background:#fff; border-radius:10px; padding:8px; margin-bottom:14px; }
+  .seg { display:flex; gap:4px; } .seg button { flex:1; border:0; border-radius:6px; padding:5px; background:#f1f5f9; } .seg button.on { background:var(--acc); color:#fff; }
   .lay { display:flex; gap:4px; flex-wrap:wrap; }
   .lay button { border:0; background:transparent; border-radius:6px; padding:5px; line-height:0; }
   .lay button.on { background:#e3e9ef; }
@@ -19,82 +20,195 @@
   .plat i { width:9px; height:9px; border-radius:50%; background:var(--c); opacity:.35; }
   .plat.on { background:#fff; } .plat.on i { opacity:1; }
   .plat small { margin-left:auto; color:var(--dim); font-size:11px; }
-  .zoom { display:flex; align-items:center; justify-content:space-between; color:var(--dim); }
+  .zoom { display:flex; align-items:center; justify-content:space-between; color:var(--dim); margin-bottom:8px; }
   select { border:1px solid var(--line); border-radius:6px; padding:3px 6px; background:#fff; }
   .card { position:fixed; background:var(--card); border-radius:10px; overflow:hidden; }
   .card.empty { background:rgba(255,255,255,.35); border:2px dashed rgba(255,255,255,.8); display:flex; align-items:center; justify-content:center; color:#fff; }
-  .hd { height:34px; display:flex; align-items:center; gap:6px; padding:0 8px 0 12px; border-bottom:1px solid var(--line); }
-  .hd i { width:9px; height:9px; border-radius:50%; background:var(--c); }
+  .card.ov { overflow:auto; padding:20px 24px; user-select:text; }
+  .hd { height:34px; display:flex; align-items:center; gap:6px; padding:0 8px 0 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .hd i { width:9px; height:9px; border-radius:50%; background:var(--c); flex:none; }
   .hd b { font-size:13px; }
+  .hd .sub { color:var(--dim); font-size:12px; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .hd .act { border:0; background:#f1f5f9; border-radius:6px; padding:3px 10px; } .hd .act:hover { background:#e3e9ef; }
   .mdl { border:0; background:#f1f5f9; border-radius:6px; padding:3px 8px; color:var(--dim); max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .mdl:hover { background:#e3e9ef; }
   .sp { flex:1; }
   .hd .ibtn { font-size:14px; color:var(--dim); }
+  .chip { font-size:11px; padding:1px 8px; border-radius:10px; background:#eef2f6; color:var(--dim); }
+  .chip.think { background:#fff3d6; color:var(--warn); } .chip.done { background:#dff5ea; color:var(--ok); } .chip.fail { background:#fde4e2; color:var(--bad); }
+  .chat { display:flex; flex-direction:column; }
+  #tl { flex:1; overflow-y:auto; padding:12px 16px; user-select:text; }
+  .bub { margin:0 0 12px; max-width:92%; } .bub .who { font-size:12px; color:var(--dim); margin-bottom:3px; display:flex; align-items:center; gap:6px; }
+  .bub .who i { width:8px; height:8px; border-radius:50%; flex:none; }
+  .bub .txt { background:#f1f5f9; border-radius:10px; padding:8px 12px; white-space:pre-wrap; line-height:1.6; font-size:14px; }
+  .bub.me { margin-left:auto; } .bub.me .txt { background:#dbe8ff; } .bub.me .who { justify-content:flex-end; }
+  .bub.sys { max-width:100%; text-align:center; } .bub.sys .txt { background:transparent; color:var(--dim); font-size:12px; }
+  .bub.failed .txt { background:#fde4e2; color:var(--bad); }
+  .bub .dg { font-size:11px; color:var(--dim); margin-top:4px; word-break:break-all; } .bub .rty { margin-top:6px; border:0; border-radius:6px; padding:3px 10px; background:#f1f5f9; }
+  .cf { padding:6px 4px; } .cfrow { display:flex; gap:8px; align-items:center; margin:8px 0; } .cfrow input { flex:1; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; user-select:text; min-width:0; }
+  .sumcard { margin:6px 0 14px; padding:12px 14px; background:#eef5ff; border-left:4px solid var(--acc); border-radius:8px; } .sumcard .who { color:var(--text); margin-bottom:6px; } .sumcard .txt { white-space:pre-wrap; line-height:1.7; font-size:14px; }
+  .emptyhint { color:var(--dim); text-align:center; margin-top:40%; line-height:1.8; }
   #input { position:fixed; background:var(--card); border-radius:10px; display:flex; flex-direction:column; padding:8px 12px; }
   #prompt { flex:1; resize:none; border:0; outline:0; font:14px "Microsoft YaHei UI",sans-serif; color:var(--text); user-select:text; }
-  #bar { display:flex; align-items:center; gap:8px; height:34px; }
+  #bar { display:flex; align-items:center; gap:8px; height:34px; white-space:nowrap; }
   #bar .txt { border:0; background:#f1f5f9; border-radius:6px; padding:5px 10px; }
   #bar .txt:hover { background:#e3e9ef; }
-  #status { flex:1; color:var(--dim); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #send { width:34px; height:34px; border-radius:50%; border:0; background:var(--acc); color:#fff; font-size:16px; }
+  .chk { display:flex; align-items:center; gap:4px; color:var(--dim); cursor:pointer; }
+  #status { flex:1; color:var(--dim); font-size:12px; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  #send { width:34px; height:34px; border-radius:50%; border:0; background:var(--acc); color:#fff; font-size:16px; flex:none; }
   #send:disabled { opacity:.5; cursor:default; }
+  .badge { display:inline-block; padding:2px 10px; border-radius:12px; color:#fff; font-weight:600; }
+  .bar { display:flex; align-items:center; gap:10px; margin:6px 0; }
+  .bar .lbl { width:90px; } .bar .trk { flex:1; background:#eef2f6; border-radius:6px; height:16px; } .bar .fil { height:16px; border-radius:6px; background:var(--acc); }
+  table { border-collapse:collapse; width:100%; margin-top:12px; } th,td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; } th { color:var(--dim); font-weight:normal; }
+  .btns { margin-top:16px; display:flex; gap:10px; } .btns button { border:0; border-radius:6px; padding:7px 14px; background:#f1f5f9; } .btns .pri { background:var(--acc); color:#fff; }
 </style></head>
 <body>
 <div id="side"></div><div id="cards"></div>
 <div id="input">
   <textarea id="prompt" placeholder="输入提示词，Enter 同步发送给所有已显示的平台，Shift+Enter 换行"></textarea>
-  <div id="bar"><button class="txt" id="plib">提示词库</button><button class="txt" id="newall">全部新对话</button><span id="status"></span><button id="send" title="同步发送">↑</button></div>
+  <div id="bar">
+    <button class="txt" id="plib">提示词库</button><button class="txt" id="newall">全部新对话</button>
+    <label class="chk" title="发送时自动追加“先理由、后最终答案”的格式要求，便于计票"><input type="checkbox" id="vote">投票模式</label>
+    <button class="txt" id="sum" title="投票模式：计票；否则：让裁判综合各家回答">汇总</button>
+    <button class="txt" id="judge">裁判 ▾</button>
+    <button class="txt" id="detail" style="display:none">投票详情</button>
+    <button class="txt" id="back" style="display:none">返回分屏</button>
+    <span id="status"></span><button id="send" title="发送">↑</button>
+  </div>
 </div>
 <script>
 const $ = id => document.getElementById(id); let S = null, tt;
-const say = (html) => { $('status').innerHTML = html; clearTimeout(tt); tt = setTimeout(() => $('status').textContent = '', 9000); };
+const say = (html, ms = 9000) => { $('status').innerHTML = html; clearTimeout(tt); if (ms) tt = setTimeout(() => $('status').textContent = '', ms); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+const TIER = { strong:['强共识','var(--ok)'], weak:['弱共识','var(--warn)'], split:['意见分裂','var(--bad)'], insufficient:['有效回答不足3家','var(--bad)'] };
+const DST = { running:'进行中', paused:'已暂停', done:'已结束', confirm:'待确认角色', summing:'生成纪要中' };
 const icon = ([c, r]) => { const w = 22, h = 16, g = 2, cw = (w - (c - 1) * g) / c, ch = (h - (r - 1) * g) / r; let s = '';
   for (let i = 0; i < c * r; i++) s += `<rect x="${(i % c) * (cw + g)}" y="${Math.floor(i / c) * (ch + g)}" width="${cw}" height="${ch}" rx="1.5" fill="#5d7385"/>`;
   return `<svg width="${w}" height="${h}">${s}</svg>`; };
+function overlayHtml(o) {
+  const [lab, col] = TIER[o.tier], max = Math.max(1, ...o.opts.map(x => x.count), o.unknown);
+  const bars = o.opts.map(x => `<div class="bar"><span class="lbl">${esc(x.label)}</span><div class="trk"><div class="fil" style="width:${x.count / max * 100}%"></div></div><span>${x.count} 票（${esc(x.names.join('、'))}）</span></div>`).join('')
+    + (o.unknown ? `<div class="bar"><span class="lbl">无法判断</span><div class="trk"><div class="fil" style="width:${o.unknown / max * 100}%;background:#9aa7b4"></div></div><span>${o.unknown} 票</span></div>` : '');
+  const rows = o.rows.map(r => `<tr><td>${esc(r.name)}</td><td>${r.ok ? esc(r.ans) : '<span style="color:var(--bad)">未解析</span>'}</td><td>${esc(r.conf)}</td><td style="color:var(--dim)">${esc(r.ctx)}</td></tr>`).join('');
+  return `<h2 style="margin:0 0 6px">投票详情 <span class="badge" style="background:${col}">${lab}</span></h2>
+    <div style="color:var(--dim)">有效回答 ${o.total} 份。投票只表示共识强度，不等于正确；涉及法律、医疗、金钱等结论，请人工核实关键事实。</div>
+    ${bars}<table><tr><th>平台</th><th>最终答案</th><th>把握</th><th>理由摘要（片段）</th></tr>${rows}</table>
+    <div class="btns"><button data-act="ovc">关闭返回</button><button class="pri" data-act="ovs">让裁判综合分歧</button></div>`;
+}
+function confirmHtml(d) {
+  const rows = d.memIds.map(m => { const r = d.roles[m.id] || { role: '', duty: '' };
+    return `<div class="cfrow" data-id="${m.id}"><b style="width:76px;flex:none"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${m.color};margin-right:6px"></i>${esc(m.name)}</b><input class="rl" value="${esc(r.role)}" placeholder="角色"><input class="du" value="${esc(r.duty)}" placeholder="职责"></div>`; }).join('');
+  return `<div class="cf"><div class="sec" style="margin-bottom:10px">各成员已认领角色，可直接修改后确认开始（认领记录见上方）</div>${rows}<div class="btns"><button class="pri" data-act="gcf">确认开始</button><button data-act="gs">取消</button></div></div>`;
+}
+function chatHtml() {
+  const c = S.chat, d = S.disc, col = {}; S.platforms.forEach(p => col[p.name] = p.color);
+  let ctl = '';
+  if (d && d.state === 'running') ctl = '<button class="act" data-act="gp">暂停</button><button class="act" data-act="gs">结束</button>';
+  else if (d && d.state === 'paused') ctl = '<button class="act" data-act="gr">继续</button><button class="act" data-act="gs">结束</button>';
+  if (d && d.state === 'summing') ctl = '<button class="act" data-act="gs">取消</button>';
+  if (d && (d.state === 'done' || d.state === 'paused') && d.turns.length) ctl += `<button class="act" data-act="gsum">${d.summary ? '重新生成总结' : '生成总结'}</button>`;
+  if (d && d.turns.length && d.state !== 'running' && d.state !== 'summing') ctl += '<button class="act" data-act="ge">导出</button>';
+  const info = d ? `话题：${esc(d.topic)} ｜ 第 ${d.round}/${d.maxRounds} 轮 ｜ ${DST[d.state]}` : '尚未开始';
+  const body = d ? d.turns.map(t => {
+    const cls = 'bub' + (t.me ? ' me' : '') + (t.system ? ' sys' : '') + (t.failed ? ' failed' : '');
+    const dot = t.system ? '' : `<i style="background:${t.me ? '#2f6fed' : (t.color || col[t.who] || '#999')}"></i>`;
+    const meta = t.system ? '' : `<div class="who">${dot}${esc(t.who)}${t.role ? '（' + esc(t.role) + '）' : ''}${t.claim ? ' · 认领角色' : ''}${t.round ? ' · 第' + t.round + '轮' : ''}${t.stance ? ' · ' + esc(t.stance) : ''}${t.partial ? ' · 未写完' : ''}${t.recovered ? ' · 已补抓' : ''}</div>`;
+    const extra = t.failed ? (t.detail ? `<div class="dg">页面末尾：${esc(t.detail)}</div>` : '') + (d.state !== 'running' ? `<button class="rty" data-act="gretry" data-i="${t.i}">重试</button>` : '') : '';
+    return `<div class="${cls}">${meta}<div class="txt">${esc(t.text)}</div>${extra}</div>`;
+  }).join('') + (d.state === 'confirm' ? confirmHtml(d) : '') + (d.state === 'summing' ? '<div class="bub sys"><div class="txt">记录员正在整理结论纪要…</div></div>' : '') + (d.summary ? `<div class="sumcard"><div class="who"><b>📌 结论纪要</b> · 记录员：${esc(d.summary.who)}</div><div class="txt">${esc(d.summary.text)}</div><div style="margin-top:8px"><button class="rty" data-act="gsc">复制纪要</button></div></div>` : '') : '<div class="emptyhint">在下方输入话题，按 Enter 开始讨论<br>成员依次发言，你可以随时插话<br>首次使用请先在成员小窗里登录各平台</div>';
+  return `<div class="card chat" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><div class="hd"><b>讨论组</b><span class="sub">${info}</span><span class="sp"></span>${ctl}</div><div id="tl">${body}</div></div>`;
+}
 function render() {
+  const g = S.mode === 'group';
   const sb = $('side'); sb.style.width = S.SB + 'px';
+  const optSel = (id, vals, cur, suf) => `<select id="${id}">${vals.map(v => `<option value="${v}" ${v === cur ? 'selected' : ''}>${v}${suf}</option>`).join('')}</select>`;
   if (!S.sidebar) sb.innerHTML = '<div class="row"><button class="ibtn" data-act="sb">☰</button></div>';
   else sb.innerHTML = `<div class="row"><h1>AI 多窗口</h1><button class="ibtn" data-act="sb">⟪</button></div>
-    <div class="panel"><div class="sec">布局</div><div class="lay">${S.layouts.map((l, i) => `<button data-act="lay" data-i="${i}" class="${i === S.layout ? 'on' : ''}" title="${l[0] * l[1]} 窗格">${icon(l)}</button>`).join('')}</div></div>
-    <div class="sec">平台（点击开关）</div>
-    ${S.platforms.map(p => { const on = S.selected.includes(p.id), vis = S.visible.includes(p.id);
-      return `<div class="plat ${on ? 'on' : ''}" style="--c:${p.color}" data-act="tg" data-id="${p.id}"><i></i>${esc(p.name)}<small>${on && !vis ? '未显示' : ''}</small></div>`; }).join('')}
-    <div class="panel zoom" style="margin-top:14px">页面缩放<select id="zoom">${[.6,.7,.8,.9,1].map(z => `<option value="${z}" ${z === S.zoom ? 'selected' : ''}>${z * 100}%</option>`).join('')}</select></div>
+    <div class="panel"><div class="seg"><button data-act="mode" data-m="grid" class="${g ? '' : 'on'}">分屏</button><button data-act="mode" data-m="group" class="${g ? 'on' : ''}">讨论组</button></div></div>
+    ${g ? '' : `<div class="panel"><div class="sec">布局</div><div class="lay">${S.layouts.map((l, i) => `<button data-act="lay" data-i="${i}" class="${i === S.layout && !S.focus ? 'on' : ''}" title="${l[0] * l[1]} 窗格">${icon(l)}</button>`).join('')}</div></div>`}
+    <div class="sec">${g ? '讨论成员（最多6位）' : '平台（点击开关）'}</div>
+    ${S.platforms.map(p => { const on = g ? S.members.includes(p.id) : S.selected.includes(p.id), vis = S.visible.includes(p.id);
+      return `<div class="plat ${on ? 'on' : ''}" style="--c:${p.color}" data-act="${g ? 'tgm' : 'tg'}" data-id="${p.id}"><i></i>${esc(p.name)}<small>${!g && on && !vis && !S.focus && !S.overlay ? '未显示' : ''}</small></div>`; }).join('')}
+    ${g ? `<div class="panel" style="margin-top:14px"><div class="seg" style="margin-bottom:8px"><button data-act="gform" data-v="0" class="${S.gopt.role ? '' : 'on'}">本色出演</button><button data-act="gform" data-v="1" class="${S.gopt.role ? 'on' : ''}">角色扮演</button></div>${S.gopt.role ? `<label class="zoom" style="cursor:pointer"><span>开始前确认角色</span><input type="checkbox" id="gcfk" ${S.gopt.confirm ? 'checked' : ''}></label>` : ''}<div class="zoom">最大轮数${optSel('gr', [2,3,4,5,6,8], S.gopt.rounds, '')}</div><div class="zoom">每次字数${optSel('gc', [100,200,300,500], S.gopt.chars, '')}</div><div class="zoom" style="margin:0" title="单条发言最长等待时间（秒）">等待上限${optSel('gw', [120,180,240,360,480], S.gopt.wait, '秒')}</div>
+      <label class="zoom" style="cursor:pointer;margin-top:8px"><span>结束后自动总结</span><input type="checkbox" id="gas" ${S.gopt.autosum ? 'checked' : ''}></label>
+      <div class="zoom" style="margin:0">记录员<select id="grec">${S.platforms.filter(p => S.members.includes(p.id)).map(p => `<option value="${p.id}" ${(S.gopt.recorder || S.members.find(m => S.platforms.some(x => x.id === m))) === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div></div>`
+      : `<div class="panel zoom" style="margin-top:14px">页面缩放<select id="zoom">${[.6,.7,.8,.9,1].map(z => `<option value="${z}" ${z === S.zoom ? 'selected' : ''}>${z * 100}%</option>`).join('')}</select></div>`}
     <div class="sec" style="line-height:1.6">Ctrl+Shift+I 在面板内打开开发者工具，用于查找选择器</div>`;
   const z = $('zoom'); if (z) z.onchange = e => api.setZoom(parseFloat(e.target.value));
+  const gr = $('gr'); if (gr) gr.onchange = e => api.setGroupOpt('rounds', e.target.value);
+  const gc = $('gc'); if (gc) gc.onchange = e => api.setGroupOpt('chars', e.target.value);
+  const gw = $('gw'); if (gw) gw.onchange = e => api.setGroupOpt('wait', e.target.value);
+  const gas = $('gas'); if (gas) gas.onchange = e => api.setGroupOpt('autosum', e.target.checked);
+  const grc = $('grec'); if (grc) grc.onchange = e => api.setGroupOpt('recorder', e.target.value);
+  const gk = $('gcfk'); if (gk) gk.onchange = e => api.setGroupOpt('confirm', e.target.checked);
+  const old = $('tl'), keep = old ? { top: old.scrollTop, bottom: old.scrollHeight - old.scrollTop - old.clientHeight < 60 } : null;
   let html = '';
-  S.cells.forEach((c, i) => {
-    const id = S.visible[i], st = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px`;
-    if (!id) { html += `<div class="card empty" style="${st}">空位</div>`; return; }
-    const p = S.platforms.find(x => x.id === id);
-    html += `<div class="card" style="${st}"><div class="hd" style="--c:${p.color}"><i></i><b>${esc(p.name)}</b>
-      <button class="mdl" data-act="mdl" data-id="${id}">${esc(S.models[id] || '默认模型')} ▾</button><span class="sp"></span>
-      <button class="ibtn" title="刷新" data-act="rf" data-id="${id}">↻</button><button class="ibtn" title="新对话" data-act="nc" data-id="${id}">＋</button>
-      <button class="ibtn" title="复制回答" data-act="cp" data-id="${id}">⧉</button><button class="ibtn" title="关闭此窗格" data-act="tg" data-id="${id}">✕</button></div></div>`;
-  });
+  if (S.overlay) {
+    const a = S.area; html = `<div class="card ov" style="left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px">${overlayHtml(S.overlay)}</div>`;
+  } else {
+    if (g && !S.focus) html += chatHtml();
+    S.cells.forEach((c, i) => {
+      const id = S.visible[i], st = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px`;
+      if (!id) { html += `<div class="card empty" style="${st}">空位</div>`; return; }
+      const p = S.platforms.find(x => x.id === id);
+      if (g && !S.focus) {
+        const s = (S.disc && S.disc.status[id]) || '等待', cls = (s === '思考中' || s === '总结中') ? 'think' : s === '已发言' ? 'done' : s === '失败' ? 'fail' : '';
+        html += `<div class="card" style="${st}"><div class="hd" style="--c:${p.color}"><i></i><b>${esc(p.name)}</b><span class="chip ${cls}">${s}</span><span class="sp"></span><button class="ibtn" title="放大（需先暂停）" data-act="gf" data-id="${id}">⤢</button></div></div>`;
+      } else {
+        html += `<div class="card" style="${st}"><div class="hd" style="--c:${p.color}"><i></i><b>${esc(p.name)}</b>
+          <button class="mdl" data-act="mdl" data-id="${id}">${esc(S.models[id] || '默认模型')} ▾</button><span class="sp"></span>
+          <button class="ibtn" title="刷新" data-act="rf" data-id="${id}">↻</button><button class="ibtn" title="新对话" data-act="nc" data-id="${id}">＋</button>
+          <button class="ibtn" title="复制回答" data-act="cp" data-id="${id}">⧉</button><button class="ibtn" title="${g ? '返回讨论组' : '关闭此窗格'}" data-act="${g ? 'back' : 'tg'}" data-id="${id}">✕</button></div></div>`;
+      }
+    });
+  }
   $('cards').innerHTML = html;
+  const tl = $('tl'); if (tl) { if (!keep || keep.bottom) tl.scrollTop = tl.scrollHeight; else tl.scrollTop = keep.top; }
   const n = S.input, el = $('input'); el.style.cssText = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px`;
+  $('vote').checked = S.vote; $('judge').textContent = '裁判：' + S.judgeName + ' ▾';
+  ['newall', 'sum', 'judge'].forEach(i => $(i).style.display = g ? 'none' : '');
+  document.querySelector('.chk').style.display = g ? 'none' : '';
+  $('detail').style.display = !g && S.hasTally ? '' : 'none'; $('back').style.display = S.focus ? '' : 'none';
+  $('prompt').placeholder = g ? ((S.disc && S.disc.state !== 'done') ? '插话：会在下一位成员发言时转达，Enter 发送' : (S.gopt.role ? '输入任务场景（要做什么事），Enter 开始，各 AI 先认领角色' : '输入话题，Enter 开始讨论（成员依次发言）'))
+    : '输入提示词，Enter 同步发送给所有已显示的平台，Shift+Enter 换行';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id;
   ({ sb: () => api.toggleSidebar(), lay: () => api.setLayout(+b.dataset.i), tg: () => api.toggle(id), mdl: () => api.modelMenu(id),
-     rf: () => api.refresh(id), nc: () => api.newChat(id), cp: () => api.copyAnswer(id) })[b.dataset.act]();
+     rf: () => api.refresh(id), nc: () => api.newChat(id), cp: () => api.copyAnswer(id), ovc: () => api.closeOverlay(), ovs: () => api.synthNow(),
+     mode: () => api.setMode(b.dataset.m), tgm: () => api.toggleMember(id), gp: () => api.groupPause(), gr: () => api.groupResume(),
+     gs: () => api.groupStop(), ge: () => api.groupExport(), gf: () => api.focusMember(id), back: () => api.exitFocus(), gretry: () => api.groupRetry(+b.dataset.i), gform: () => api.setGroupOpt('role', b.dataset.v === '1'),
+     gsum: () => api.groupSummary(), gsc: () => api.groupCopySummary(),
+     gcf: () => api.groupConfirm([...document.querySelectorAll('.cfrow')].map(r => ({ id: r.dataset.id, role: r.querySelector('.rl').value, duty: r.querySelector('.du').value }))) })[b.dataset.act]();
 });
 async function send() {
-  const t = $('prompt').value.trim(); if (!t || !S.visible.length) return;
-  $('send').disabled = true; say('发送中…');
+  const t = $('prompt').value.trim(); if (!t) return;
+  if (S.mode === 'group') { $('prompt').value = ''; api.groupInput(t); return; }
+  if (!S.selected.length) return;
+  $('send').disabled = true; say('发送中…', 0);
   const res = await api.send(t);
-  say(res.map(r => r.ok ? `<span style="color:#1a9a62">✓ ${esc(r.name)}</span>` : `<span style="color:#d6453d">✗ ${esc(r.name)}：${esc(r.msg)}</span>`).join('　'));
+  say(res.map(r => r.ok ? `<span style="color:var(--ok)">✓ ${esc(r.name)}</span>` : `<span style="color:var(--bad)">✗ ${esc(r.name)}：${esc(r.msg)}</span>`).join('　'));
   if (res.some(r => r.ok)) $('prompt').value = '';
   $('send').disabled = false;
 }
 $('send').onclick = send;
 $('newall').onclick = () => api.newChatAll();
 $('plib').onclick = () => api.promptMenu($('prompt').value);
+$('vote').onchange = e => api.setVote(e.target.checked);
+$('sum').onclick = () => { say('汇总中…', 0); api.summarize().then(() => { if ($('status').textContent === '汇总中…') say(''); }); };
+$('judge').onclick = () => api.judgeMenu();
+$('detail').onclick = () => api.showTally();
+$('back').onclick = () => api.exitFocus();
 $('prompt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } });
 api.on('state', s => { S = s; render(); });
 api.on('toast', m => say(esc(m)));
 api.on('insert', t => { $('prompt').value = t; $('prompt').focus(); });
+api.on('tally', t => {
+  if (!t) { say(''); return; }
+  const [lab, col] = TIER[t.tier];
+  const votes = t.opts.map(o => esc(o.label) + ' ' + o.count + '票').concat(t.unknown ? ['无法判断 ' + t.unknown + '票'] : []).join('、') || '无有效票';
+  say(`投票：${votes} ｜ <b style="color:${col}">${lab}</b>${t.unparsed.length ? ' ｜ 未解析：' + esc(t.unparsed.join('、')) : ''}${t.tier !== 'strong' ? ' ｜ 正在让裁判综合…' : ''}`, 30000);
+});
 api.ready();
 </script></body></html>

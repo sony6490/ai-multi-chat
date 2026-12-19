@@ -74,7 +74,10 @@
     "send": [],
     "modelTrigger": "",
     "answer": [],
-    "models": []
+    "models": [],
+    "junk": [
+      "GLM-"
+    ]
   },
   {
     "id": "qwen",

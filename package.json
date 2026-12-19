@@ -1,8 +1,63 @@
 {
   "name": "ai-multi-chat",
-  "version": "2.3.0",
+  "version": "2.7.0",
   "description": "多 AI 平台分屏 + 一次提示词同步注入",
   "main": "main.js",
-  "scripts": { "start": "electron ." },
-  "devDependencies": { "electron": "^33.2.0" }
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "author": "sony6490",
+  "build": {
+    "appId": "com.sony6490.ai-multi-chat",
+    "productName": "AI-Multi-Chat",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "ui.html",
+      "vote.js",
+      "disc.js",
+      "pagefns.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "platforms.json",
+        "to": "platforms.json"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AI 多窗口对话",
+      "artifactName": "AI-Multi-Chat-Setup-${version}.${ext}"
+    }
+  }
 }
